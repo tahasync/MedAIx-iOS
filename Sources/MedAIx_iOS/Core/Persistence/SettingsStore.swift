@@ -48,6 +48,10 @@ public final class SettingsStore {
         didSet { defaults.set(firebaseAPIKeyOverride, forKey: Keys.firebaseAPIKey) }
     }
 
+    public var googleIOSClientIDOverride: String {
+        didSet { defaults.set(googleIOSClientIDOverride, forKey: Keys.googleIOSClientID) }
+    }
+
     public var effectiveAPIBaseURL: String {
         let trimmed = apiBaseURLOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? AppConfig.bundledAPIBaseURL : trimmed
@@ -56,6 +60,11 @@ public final class SettingsStore {
     public var effectiveFirebaseAPIKey: String {
         let trimmed = firebaseAPIKeyOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? AppConfig.bundledFirebaseAPIKey : trimmed
+    }
+
+    public var effectiveGoogleIOSClientID: String {
+        let trimmed = googleIOSClientIDOverride.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? AppConfig.bundledGoogleIOSClientID : trimmed
     }
 
     public init() {
@@ -72,6 +81,7 @@ public final class SettingsStore {
         self.demoModeEnabled = defaults.bool(forKey: Keys.demoMode)
         self.apiBaseURLOverride = defaults.string(forKey: Keys.apiBaseURL) ?? ""
         self.firebaseAPIKeyOverride = defaults.string(forKey: Keys.firebaseAPIKey) ?? ""
+        self.googleIOSClientIDOverride = defaults.string(forKey: Keys.googleIOSClientID) ?? ""
         AppHaptics.shared.isEnabled = self.hapticsEnabled
     }
 
@@ -82,5 +92,6 @@ public final class SettingsStore {
         static let demoMode = "medaix.demo_mode"
         static let apiBaseURL = "medaix.api_base_url"
         static let firebaseAPIKey = "medaix.firebase_api_key"
+        static let googleIOSClientID = "medaix.google_ios_client_id"
     }
 }

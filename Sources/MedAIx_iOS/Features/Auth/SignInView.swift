@@ -87,6 +87,12 @@ public struct SignInView: View {
                     }
                     .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
 
+                    SocialAuthButtons(
+                        isBusy: isBusy,
+                        onApple: { Task { await performAppleSignIn() } },
+                        onGoogle: { Task { await performGoogleSignIn() } }
+                    )
+
                     GhostButton("Create an account") {
                         errorMessage = nil
                         isCreatingAccount = true
@@ -118,6 +124,89 @@ public struct SignInView: View {
         } catch {
             AppHaptics.shared.error()
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performAppleSignIn() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            try await auth.signInWithApple()
+            AppHaptics.shared.success()
+        } catch let socialError as SocialAuthError where socialError.isCancelled {
+            return
+        } catch {
+            AppHaptics.shared.error()
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performGoogleSignIn() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            try await auth.signInWithGoogle()
+            AppHaptics.shared.success()
+        } catch let socialError as SocialAuthError where socialError.isCancelled {
+            return
+        } catch {
+            AppHaptics.shared.error()
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+public struct SocialAuthButtons: View {
+    @Environment(\.appPalette) private var palette
+
+    let isBusy: Bool
+    let onApple: () -> Void
+    let onGoogle: () -> Void
+
+    public init(isBusy: Bool, onApple: @escaping () -> Void, onGoogle: @escaping () -> Void) {
+        self.isBusy = isBusy
+        self.onApple = onApple
+        self.onGoogle = onGoogle
+    }
+
+    public var body: some View {
+        VStack(spacing: AppSpace.md) {
+            HStack(spacing: AppSpace.md) {
+                Rectangle().fill(palette.hairline).frame(height: 1)
+                Text("or")
+                    .font(AppTypography.small)
+                    .foregroundStyle(palette.muted)
+                Rectangle().fill(palette.hairline).frame(height: 1)
+            }
+            .padding(.vertical, AppSpace.xs)
+
+            Button {
+                guard !isBusy else { return }
+                AppHaptics.shared.light()
+                onApple()
+            } label: {
+                ClaySurface(
+                    depth: .raised,
+                    radius: AppRadius.pill,
+                    fill: palette.isDark ? Color.white : BrandPalette.ink
+                ) {
+                    HStack(spacing: AppSpace.md) {
+                        Image(systemName: "apple.logo")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text("Continue with Apple")
+                            .font(AppTypography.button)
+                    }
+                    .foregroundStyle(palette.isDark ? BrandPalette.ink : Color.white)
+                    .frame(maxWidth: .infinity, minHeight: AppSize.button)
+                }
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(isBusy)
+
+            GhostButton("Continue with Google", systemImage: "globe", isLoading: false, action: onGoogle)
+                .disabled(isBusy)
         }
     }
 }
@@ -152,6 +241,13 @@ public struct ConnectionConfigSheet: View {
                             placeholder: "Paste Firebase Web API key",
                             text: $settings.firebaseAPIKeyOverride,
                             isSecure: true,
+                            autocapitalization: .never
+                        )
+
+                        AppTextField(
+                            label: "Google iOS Client ID",
+                            placeholder: "123456789-abc.apps.googleusercontent.com",
+                            text: $settings.googleIOSClientIDOverride,
                             autocapitalization: .never
                         )
 

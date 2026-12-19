@@ -23,6 +23,8 @@ public final class AuthController {
     private let keychain: KeychainStore
     private let firebaseClient: FirebaseAuthClient
     private let settings: SettingsStore
+    private let appleService = AppleSignInService()
+    private let googleService = GoogleSignInService()
     private var currentSession: StoredAuthSession?
 
     public var currentUserId: String {
@@ -88,6 +90,27 @@ public final class AuthController {
         signUpHandoff = handoff
         keychain.save(session)
         state = .needsEmailVerification(email: session.email)
+    }
+
+    public func signInWithApple() async throws {
+        settings.demoModeEnabled = false
+        let appleResult = try await appleService.signIn()
+        let session = try await firebaseClient.signInWithApple(
+            idToken: appleResult.idToken,
+            rawNonce: appleResult.rawNonce
+        )
+        currentSession = session
+        keychain.save(session)
+        state = .signedIn(uid: session.uid, email: session.email, isDemo: false)
+    }
+
+    public func signInWithGoogle() async throws {
+        settings.demoModeEnabled = false
+        let googleIdToken = try await googleService.signIn(clientId: settings.effectiveGoogleIOSClientID)
+        let session = try await firebaseClient.signInWithGoogle(idToken: googleIdToken)
+        currentSession = session
+        keychain.save(session)
+        state = .signedIn(uid: session.uid, email: session.email, isDemo: false)
     }
 
     public func resendVerificationEmail() async throws {

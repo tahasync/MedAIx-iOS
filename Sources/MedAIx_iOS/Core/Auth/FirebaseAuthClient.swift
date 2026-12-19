@@ -127,6 +127,48 @@ public final class FirebaseAuthClient: Sendable {
         let _: EmptyJSON = try await post(url: url, payload: ["idToken": idToken])
     }
 
+    public func signInWithApple(idToken: String, rawNonce: String) async throws -> StoredAuthSession {
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "id_token", value: idToken),
+            URLQueryItem(name: "nonce", value: rawNonce),
+            URLQueryItem(name: "providerId", value: "apple.com"),
+        ]
+        let postBody = components.percentEncodedQuery ?? "id_token=\(idToken)&nonce=\(rawNonce)&providerId=apple.com"
+        return try await signInWithIdp(postBody: postBody)
+    }
+
+    public func signInWithGoogle(idToken: String) async throws -> StoredAuthSession {
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "id_token", value: idToken),
+            URLQueryItem(name: "providerId", value: "google.com"),
+        ]
+        let postBody = components.percentEncodedQuery ?? "id_token=\(idToken)&providerId=google.com"
+        return try await signInWithIdp(postBody: postBody)
+    }
+
+    private func signInWithIdp(postBody: String) async throws -> StoredAuthSession {
+        let key = try requireKey()
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=\(key)")!
+        let payload: [String: Any] = [
+            "postBody": postBody,
+            "requestUri": "http://localhost",
+            "returnIdpCredential": true,
+            "returnSecureToken": true,
+        ]
+        let response: IdpSignInResponse = try await post(url: url, payload: payload)
+        let verified = response.emailVerified ?? true
+        return StoredAuthSession(
+            uid: response.localId,
+            email: response.email ?? "",
+            idToken: response.idToken,
+            refreshToken: response.refreshToken,
+            expiresAt: Date().addingTimeInterval(Double(response.expiresIn) ?? 3600),
+            emailVerified: verified
+        )
+    }
+
     private func lookupEmailVerified(idToken: String, apiKey: String) async throws -> Bool {
         let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=\(apiKey)")!
         let response: LookupResponse = try await post(url: url, payload: ["idToken": idToken])
@@ -181,6 +223,15 @@ private struct SignInResponse: Decodable {
     let idToken: String
     let refreshToken: String
     let expiresIn: String
+}
+
+private struct IdpSignInResponse: Decodable {
+    let localId: String
+    let email: String?
+    let idToken: String
+    let refreshToken: String
+    let expiresIn: String
+    let emailVerified: Bool?
 }
 
 private struct RefreshResponse: Decodable {

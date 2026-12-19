@@ -129,6 +129,12 @@ public struct CreateAccountView: View {
                     }
                     .disabled(!canSubmit)
 
+                    SocialAuthButtons(
+                        isBusy: isBusy,
+                        onApple: { Task { await performAppleSignIn() } },
+                        onGoogle: { Task { await performGoogleSignIn() } }
+                    )
+
                     LinkButton("Already have an account? Sign in") {
                         onSwitchToSignIn()
                     }
@@ -162,6 +168,36 @@ public struct CreateAccountView: View {
         do {
             try await auth.signUp(email: email, password: password, handoff: handoff)
             AppHaptics.shared.success()
+        } catch {
+            AppHaptics.shared.error()
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performAppleSignIn() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            try await auth.signInWithApple()
+            AppHaptics.shared.success()
+        } catch let socialError as SocialAuthError where socialError.isCancelled {
+            return
+        } catch {
+            AppHaptics.shared.error()
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performGoogleSignIn() async {
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        do {
+            try await auth.signInWithGoogle()
+            AppHaptics.shared.success()
+        } catch let socialError as SocialAuthError where socialError.isCancelled {
+            return
         } catch {
             AppHaptics.shared.error()
             errorMessage = error.localizedDescription
