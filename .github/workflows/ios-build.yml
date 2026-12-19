@@ -1,53 +1,65 @@
-name: iOS Build (.ipa)
+name: iOS Build
 
 on:
   push:
     branches:
       - main
     tags:
-      - "v*"
+      - 'v*'
   workflow_dispatch:
 
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-ipa:
+  build:
     runs-on: macos-latest
+    permissions:
+      contents: read
+    outputs:
+      slug: ${{ steps.version.outputs.slug }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Determine version
+      - name: Resolve build version
+        # Single source of truth is Info.plist (CFBundleShortVersionString + CFBundleVersion).
+        # Keeping the version check here ensures every v* tag matches the bundled app version.
         id: version
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            SHORT_VERSION="${VERSION%%-*}"
-          else
-            SHORT_SHA="$(git rev-parse --short HEAD)"
-            VERSION="1.0.0-${SHORT_SHA}"
-            SHORT_VERSION="1.0.0"
+          PLIST="Info.plist"
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          BUILD_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
+          if [ -z "$SHORT_VERSION" ] || [ -z "$BUILD_VERSION" ]; then
+            echo "::error::Could not read CFBundleShortVersionString or CFBundleVersion from $PLIST"
+            exit 1
           fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "short_version=${SHORT_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "ipa_name=MedAIx-${VERSION}.ipa" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            EXPECTED_TAG="v${SHORT_VERSION}"
+            if [ "$GITHUB_REF_NAME" != "$EXPECTED_TAG" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match Info.plist version $SHORT_VERSION (expected $EXPECTED_TAG)."
+              exit 1
+            fi
+          fi
+          VERSION_SLUG="v${SHORT_VERSION}-${BUILD_VERSION}"
+          REF_SLUG=$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')
+          SLUG="MedAIx-${REF_SLUG}-${VERSION_SLUG}-unsigned"
+          echo "version=${SHORT_VERSION}+${BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "slug=${SLUG}" >> "$GITHUB_OUTPUT"
+          echo "Building MedAIx iOS v${SHORT_VERSION}+${BUILD_VERSION} (${SLUG})"
 
       - name: Inject build configuration into Info.plist
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL || 'https://medaix.onrender.com' }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
-          SHORT_VERSION: ${{ steps.version.outputs.short_version }}
-          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           PLIST="Info.plist"
           /usr/libexec/PlistBuddy -c "Set :MedAIxAPIBaseURL ${API_BASE_URL}" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${SHORT_VERSION}" "$PLIST" 2>/dev/null || \
-            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${SHORT_VERSION}" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${BUILD_NUMBER}" "$PLIST" 2>/dev/null || \
-            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER}" "$PLIST"
 
           if [ -n "$FIREBASE_WEB_API_KEY" ]; then
             /usr/libexec/PlistBuddy -c "Set :MedAIxFirebaseAPIKey ${FIREBASE_WEB_API_KEY}" "$PLIST"
@@ -70,11 +82,11 @@ jobs:
 
       - name: Package unsigned .ipa
         env:
-          IPA_NAME: ${{ steps.version.outputs.ipa_name }}
+          IPA_NAME: ${{ steps.version.outputs.slug }}.ipa
         run: |
           APP_BUNDLE="$(find xtool -maxdepth 2 -name '*.app' -print -quit)"
           if [ -z "$APP_BUNDLE" ]; then
-            echo "Error: Could not locate built .app bundle under xtool/" >&2
+            echo "::error::Could not locate built .app bundle under xtool/"
             exit 1
           fi
           rm -rf build-ipa
@@ -83,16 +95,55 @@ jobs:
           (cd build-ipa && zip -qry "../${IPA_NAME}" Payload)
           ls -lh "${IPA_NAME}"
 
-      - name: Upload .ipa artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload IPA
+        uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.version.outputs.ipa_name }}
-          path: ${{ steps.version.outputs.ipa_name }}
+          name: ${{ steps.version.outputs.slug }}.ipa
+          path: ${{ steps.version.outputs.slug }}.ipa
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Attach .ipa to GitHub Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: Clean up injected configuration
+        if: always()
+        run: git checkout -- Info.plist
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
         with:
-          files: ${{ steps.version.outputs.ipa_name }}
-          generate_release_notes: true
+          ref: ${{ github.ref }}
+
+      - name: Verify release notes exist
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: test -s "release-notes/${RELEASE_TAG}.md"
+
+      - name: Download unsigned IPA
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.slug }}.ipa
+          path: dist
+
+      - name: Publish IPA with GitHub CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          IPA_NAME: ${{ needs.build.outputs.slug }}.ipa
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "MedAIx iOS $RELEASE_TAG" \
+              --notes-file "release-notes/$RELEASE_TAG.md"
+            gh release upload "$RELEASE_TAG" "dist/$IPA_NAME" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              "dist/$IPA_NAME" \
+              --verify-tag \
+              --title "MedAIx iOS $RELEASE_TAG" \
+              --notes-file "release-notes/$RELEASE_TAG.md"
+          fi

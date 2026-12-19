@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>MedAIx</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
 	<key>NSCameraUsageDescription</key>
 	<string>MedAIx uses your camera so you can scan lab reports directly.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
