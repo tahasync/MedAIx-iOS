@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>MedAIx</string>
+	<key>NSCameraUsageDescription</key>
+	<string>MedAIx uses your camera so you can scan lab reports directly.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>MedAIx accesses your photos when you choose a lab report image to upload.</string>
+	<key>MedAIxAPIBaseURL</key>
+	<string>https://medaix.onrender.com</string>
+	<key>MedAIxFirebaseAPIKey</key>
+	<string></string>
+</dict>
+</plist>

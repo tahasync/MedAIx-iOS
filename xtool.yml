@@ -1,2 +1,4 @@
 version: 1
-bundleID: com.example.MedAIx-iOS
+bundleID: com.tahasync.medaix
+infoPath: Info.plist
+iconPath: Sources/MedAIx_iOS/Resources/Brand/AppIcon.png

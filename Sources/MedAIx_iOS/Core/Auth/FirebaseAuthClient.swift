@@ -1,0 +1,214 @@
+import Foundation
+
+public enum FirebaseAuthError: LocalizedError, Sendable {
+    case missingAPIKey
+    case invalidCredentials
+    case emailInUse
+    case weakPassword
+    case emailNotVerified
+    case network(String)
+    case server(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .missingAPIKey:
+            "Firebase Web API key is not configured yet. Add it in Settings or use Demo Mode."
+        case .invalidCredentials:
+            "Email or password did not match. Please check and try again."
+        case .emailInUse:
+            "An account with this email already exists. Try signing in instead."
+        case .weakPassword:
+            "Password must be at least 10 characters with uppercase, lowercase, and a number."
+        case .emailNotVerified:
+            "Verify your email address before continuing."
+        case .network(let msg):
+            msg
+        case .server(let msg):
+            msg
+        }
+    }
+}
+
+public final class FirebaseAuthClient: Sendable {
+    private let apiKeyProvider: @Sendable () -> String
+    private let session: URLSession
+
+    public init(apiKeyProvider: @escaping @Sendable () -> String) {
+        self.apiKeyProvider = apiKeyProvider
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 20
+        self.session = URLSession(configuration: config)
+    }
+
+    private func requireKey() throws -> String {
+        let key = apiKeyProvider().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw FirebaseAuthError.missingAPIKey }
+        return key
+    }
+
+    public func signIn(email: String, password: String) async throws -> StoredAuthSession {
+        let key = try requireKey()
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=\(key)")!
+        let payload: [String: Any] = [
+            "email": email,
+            "password": password,
+            "returnSecureToken": true,
+        ]
+        let response: SignInResponse = try await post(url: url, payload: payload)
+        let verified = try await lookupEmailVerified(idToken: response.idToken, apiKey: key)
+        return StoredAuthSession(
+            uid: response.localId,
+            email: response.email,
+            idToken: response.idToken,
+            refreshToken: response.refreshToken,
+            expiresAt: Date().addingTimeInterval(Double(response.expiresIn) ?? 3600),
+            emailVerified: verified
+        )
+    }
+
+    public func signUp(email: String, password: String) async throws -> StoredAuthSession {
+        let key = try requireKey()
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=\(key)")!
+        let payload: [String: Any] = [
+            "email": email,
+            "password": password,
+            "returnSecureToken": true,
+        ]
+        let response: SignInResponse = try await post(url: url, payload: payload)
+        try await sendVerificationEmail(idToken: response.idToken)
+        return StoredAuthSession(
+            uid: response.localId,
+            email: response.email,
+            idToken: response.idToken,
+            refreshToken: response.refreshToken,
+            expiresAt: Date().addingTimeInterval(Double(response.expiresIn) ?? 3600),
+            emailVerified: false
+        )
+    }
+
+    public func sendVerificationEmail(idToken: String) async throws {
+        let key = try requireKey()
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=\(key)")!
+        let payload: [String: Any] = [
+            "requestType": "VERIFY_EMAIL",
+            "idToken": idToken,
+        ]
+        let _: EmptyJSON = try await post(url: url, payload: payload)
+    }
+
+    public func refreshSession(_ current: StoredAuthSession) async throws -> StoredAuthSession {
+        let key = try requireKey()
+        let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(key)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let body = "grant_type=refresh_token&refresh_token=\(current.refreshToken)"
+        request.httpBody = body.data(using: .utf8)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw mapFirebaseError(data: data)
+        }
+        let decoded = try JSONDecoder().decode(RefreshResponse.self, from: data)
+        let verified = try await lookupEmailVerified(idToken: decoded.idToken, apiKey: key)
+        return StoredAuthSession(
+            uid: decoded.userId,
+            email: current.email,
+            idToken: decoded.idToken,
+            refreshToken: decoded.refreshToken,
+            expiresAt: Date().addingTimeInterval(Double(decoded.expiresIn) ?? 3600),
+            emailVerified: verified
+        )
+    }
+
+    public func deleteAccount(idToken: String) async throws {
+        let key = try requireKey()
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=\(key)")!
+        let _: EmptyJSON = try await post(url: url, payload: ["idToken": idToken])
+    }
+
+    private func lookupEmailVerified(idToken: String, apiKey: String) async throws -> Bool {
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=\(apiKey)")!
+        let response: LookupResponse = try await post(url: url, payload: ["idToken": idToken])
+        return response.users?.first?.emailVerified ?? false
+    }
+
+    private func post<T: Decodable>(url: URL, payload: [String: Any]) async throws -> T {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw FirebaseAuthError.network("Could not reach the sign-in service. Check your connection.")
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw FirebaseAuthError.server("Unexpected response from sign-in service.")
+        }
+
+        guard (200...299).contains(http.statusCode) else {
+            throw mapFirebaseError(data: data)
+        }
+
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func mapFirebaseError(data: Data) -> FirebaseAuthError {
+        if let parsed = try? JSONDecoder().decode(FirebaseErrorEnvelope.self, from: data) {
+            let code = parsed.error.message
+            if code.contains("INVALID_LOGIN_CREDENTIALS") || code.contains("INVALID_PASSWORD") || code.contains("EMAIL_NOT_FOUND") {
+                return .invalidCredentials
+            }
+            if code.contains("EMAIL_EXISTS") {
+                return .emailInUse
+            }
+            if code.contains("WEAK_PASSWORD") {
+                return .weakPassword
+            }
+            return .server("Sign-in failed (\(code)).")
+        }
+        return .server("Sign-in failed. Please try again.")
+    }
+}
+
+private struct SignInResponse: Decodable {
+    let localId: String
+    let email: String
+    let idToken: String
+    let refreshToken: String
+    let expiresIn: String
+}
+
+private struct RefreshResponse: Decodable {
+    let idToken: String
+    let refreshToken: String
+    let expiresIn: String
+    let userId: String
+
+    enum CodingKeys: String, CodingKey {
+        case idToken = "id_token"
+        case refreshToken = "refresh_token"
+        case expiresIn = "expires_in"
+        case userId = "user_id"
+    }
+}
+
+private struct LookupResponse: Decodable {
+    struct UserRecord: Decodable {
+        let emailVerified: Bool?
+    }
+    let users: [UserRecord]?
+}
+
+private struct EmptyJSON: Decodable {}
+
+private struct FirebaseErrorEnvelope: Decodable {
+    struct Inner: Decodable {
+        let message: String
+    }
+    let error: Inner
+}

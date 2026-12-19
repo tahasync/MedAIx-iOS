@@ -18,7 +18,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "MedAIx_iOS"
+            name: "MedAIx_iOS",
+            resources: [
+                .process("Resources"),
+            ]
         ),
     ]
 )
