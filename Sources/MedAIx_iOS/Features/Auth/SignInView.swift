@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 public struct SignInView: View {
@@ -46,6 +47,7 @@ public struct SignInView: View {
             ConnectionConfigSheet(settings: settings)
                 .environment(\.appPalette, palette)
         }
+        .safeAreaPadding(.top, AppSpace.sm)
     }
 
     private var signInForm: some View {
@@ -136,6 +138,8 @@ public struct SignInView: View {
             AppHaptics.shared.success()
         } catch let socialError as SocialAuthError where socialError.isCancelled {
             return
+        } catch let error as ASAuthorizationError where error.code.rawValue == 1000 {
+            errorMessage = "Sign in with Apple requires a paid Apple Developer provisioning profile. Use Email/Password or Google Sign-In instead."
         } catch {
             AppHaptics.shared.error()
             errorMessage = error.localizedDescription

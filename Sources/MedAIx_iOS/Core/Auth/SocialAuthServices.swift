@@ -25,7 +25,7 @@ public enum SocialAuthError: LocalizedError, Sendable {
         case .cancelled:
             "Sign-in was cancelled."
         case .missingGoogleClientID:
-            "Google iOS Client ID is not configured yet. Add it in Connection settings."
+            "Google sign-in needs GOOGLE_IOS_CLIENT_ID. In Connection settings, enter the iOS OAuth client ID from Google Cloud Console (or the GOOGLE_IOS_CLIENT_ID build setting), then try again."
         case .invalidGoogleClientID:
             "Google iOS Client ID format looks invalid (expected *.apps.googleusercontent.com)."
         case .missingToken:
@@ -185,7 +185,9 @@ public final class GoogleSignInService: NSObject, ASWebAuthenticationPresentatio
         let codeChallenge = OAuthCrypto.sha256Base64URL(codeVerifier)
         let state = OAuthCrypto.randomURLSafeString(byteCount: 16)
 
-        var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+        guard var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth") else {
+            throw SocialAuthError.invalidGoogleClientID
+        }
         components.queryItems = [
             URLQueryItem(name: "client_id", value: trimmedClientId),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
@@ -272,7 +274,9 @@ public final class GoogleSignInService: NSObject, ASWebAuthenticationPresentatio
         codeVerifier: String,
         redirectURI: String
     ) async throws -> String {
-        let url = URL(string: "https://oauth2.googleapis.com/token")!
+        guard let url = URL(string: "https://oauth2.googleapis.com/token") else {
+            throw SocialAuthError.tokenExchangeFailed("Could not prepare the Google token request.")
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

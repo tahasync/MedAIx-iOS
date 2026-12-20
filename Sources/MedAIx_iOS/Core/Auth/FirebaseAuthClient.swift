@@ -6,6 +6,7 @@ public enum FirebaseAuthError: LocalizedError, Sendable {
     case emailInUse
     case weakPassword
     case emailNotVerified
+    case verificationEmailFailed
     case network(String)
     case server(String)
 
@@ -21,6 +22,8 @@ public enum FirebaseAuthError: LocalizedError, Sendable {
             "Password must be at least 10 characters with uppercase, lowercase, and a number."
         case .emailNotVerified:
             "Verify your email address before continuing."
+        case .verificationEmailFailed:
+            "Your account was created, but the verification email could not be sent. Use Resend verification from the sign-in screen."
         case .network(let msg):
             msg
         case .server(let msg):
@@ -48,7 +51,7 @@ public final class FirebaseAuthClient: Sendable {
 
     public func signIn(email: String, password: String) async throws -> StoredAuthSession {
         let key = try requireKey()
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=\(key)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword", key: key)
         let payload: [String: Any] = [
             "email": email,
             "password": password,
@@ -68,14 +71,13 @@ public final class FirebaseAuthClient: Sendable {
 
     public func signUp(email: String, password: String) async throws -> StoredAuthSession {
         let key = try requireKey()
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=\(key)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:signUp", key: key)
         let payload: [String: Any] = [
             "email": email,
             "password": password,
             "returnSecureToken": true,
         ]
         let response: SignInResponse = try await post(url: url, payload: payload)
-        try await sendVerificationEmail(idToken: response.idToken)
         return StoredAuthSession(
             uid: response.localId,
             email: response.email,
@@ -88,7 +90,7 @@ public final class FirebaseAuthClient: Sendable {
 
     public func sendVerificationEmail(idToken: String) async throws {
         let key = try requireKey()
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=\(key)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode", key: key)
         let payload: [String: Any] = [
             "requestType": "VERIFY_EMAIL",
             "idToken": idToken,
@@ -98,12 +100,13 @@ public final class FirebaseAuthClient: Sendable {
 
     public func refreshSession(_ current: StoredAuthSession) async throws -> StoredAuthSession {
         let key = try requireKey()
-        let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(key)")!
+        let url = try makeURL("https://securetoken.googleapis.com/v1/token", key: key)
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        let body = "grant_type=refresh_token&refresh_token=\(current.refreshToken)"
-        request.httpBody = body.data(using: .utf8)
+        var body = URLComponents()
+        body.queryItems = [URLQueryItem(name: "grant_type", value: "refresh_token"), URLQueryItem(name: "refresh_token", value: current.refreshToken)]
+        request.httpBody = body.percentEncodedQuery?.data(using: .utf8)
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
@@ -123,7 +126,7 @@ public final class FirebaseAuthClient: Sendable {
 
     public func deleteAccount(idToken: String) async throws {
         let key = try requireKey()
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=\(key)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:delete", key: key)
         let _: EmptyJSON = try await post(url: url, payload: ["idToken": idToken])
     }
 
@@ -150,7 +153,7 @@ public final class FirebaseAuthClient: Sendable {
 
     private func signInWithIdp(postBody: String) async throws -> StoredAuthSession {
         let key = try requireKey()
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=\(key)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp", key: key)
         let payload: [String: Any] = [
             "postBody": postBody,
             "requestUri": "http://localhost",
@@ -170,7 +173,7 @@ public final class FirebaseAuthClient: Sendable {
     }
 
     private func lookupEmailVerified(idToken: String, apiKey: String) async throws -> Bool {
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=\(apiKey)")!
+        let url = try makeURL("https://identitytoolkit.googleapis.com/v1/accounts:lookup", key: apiKey)
         let response: LookupResponse = try await post(url: url, payload: ["idToken": idToken])
         return response.users?.first?.emailVerified ?? false
     }
@@ -197,6 +200,15 @@ public final class FirebaseAuthClient: Sendable {
         }
 
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func makeURL(_ endpoint: String, key: String) throws -> URL {
+        guard var components = URLComponents(string: endpoint) else {
+            throw FirebaseAuthError.server("Could not prepare the sign-in request.")
+        }
+        components.queryItems = [URLQueryItem(name: "key", value: key)]
+        guard let url = components.url else { throw FirebaseAuthError.server("Could not prepare the sign-in request.") }
+        return url
     }
 
     private func mapFirebaseError(data: Data) -> FirebaseAuthError {

@@ -90,6 +90,11 @@ public final class AuthController {
         signUpHandoff = handoff
         keychain.save(session)
         state = .needsEmailVerification(email: session.email)
+        do {
+            try await firebaseClient.sendVerificationEmail(idToken: session.idToken)
+        } catch {
+            throw FirebaseAuthError.verificationEmailFailed
+        }
     }
 
     public func signInWithApple() async throws {

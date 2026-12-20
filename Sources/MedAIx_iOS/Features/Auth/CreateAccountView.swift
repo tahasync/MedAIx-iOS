@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 public struct CreateAccountView: View {
@@ -122,6 +123,7 @@ public struct CreateAccountView: View {
 
                     if let errorMessage {
                         StatusLabel(status: .error, text: errorMessage)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     PrimaryButton("Create account", isLoading: isBusy) {
@@ -183,6 +185,8 @@ public struct CreateAccountView: View {
             AppHaptics.shared.success()
         } catch let socialError as SocialAuthError where socialError.isCancelled {
             return
+        } catch let error as ASAuthorizationError where error.code.rawValue == 1000 {
+            errorMessage = "Sign in with Apple requires a paid Apple Developer provisioning profile. Use Email/Password or Google Sign-In instead."
         } catch {
             AppHaptics.shared.error()
             errorMessage = error.localizedDescription
