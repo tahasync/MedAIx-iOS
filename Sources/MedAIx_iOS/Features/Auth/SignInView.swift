@@ -80,8 +80,7 @@ public struct SignInView: View {
                     )
 
                     if let errorMessage {
-                        StatusLabel(status: .error, text: errorMessage)
-                            .fixedSize(horizontal: false, vertical: true)
+                        InlineErrorBanner(errorMessage)
                     }
 
                     PrimaryButton("Sign in", isLoading: isBusy) {
@@ -228,7 +227,7 @@ public struct ConnectionConfigSheet: View {
     public var body: some View {
         NavigationStack {
             AppScreen(insetForNav: false) {
-                ScreenHeader(title: "Connection", subtitle: "Override API URL or Firebase Web API key locally.")
+                ScreenHeader(title: "Connection", subtitle: "Override API URL, Firebase Web API key, or Google iOS Client ID locally.")
 
                 AppCard(depth: .calm) {
                     VStack(alignment: .leading, spacing: AppSpace.xl) {

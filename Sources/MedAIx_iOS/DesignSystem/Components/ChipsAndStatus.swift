@@ -55,22 +55,61 @@ public struct StatusLabel: View {
 
     private let status: ValueStatus
     private let text: String
+    private let multiline: Bool
 
-    public init(status: ValueStatus, text: String) {
+    public init(status: ValueStatus, text: String, multiline: Bool = false) {
         self.status = status
         self.text = text
+        self.multiline = multiline
     }
 
     public var body: some View {
         let color = status.color(in: palette)
-        HStack(spacing: AppSpace.xs) {
+        HStack(alignment: multiline ? .top : .center, spacing: AppSpace.xs) {
             Image(systemName: status.systemImage)
                 .font(.system(size: AppSize.statusIcon, weight: .semibold))
+                .padding(.top, multiline ? 2 : 0)
             Text(text)
                 .font(AppTypography.smallSemibold)
-                .lineLimit(1)
+                .lineLimit(multiline ? nil : 1)
+                .fixedSize(horizontal: false, vertical: multiline)
         }
         .foregroundStyle(color)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+public struct InlineErrorBanner: View {
+    @Environment(\.appPalette) private var palette
+
+    private let message: String
+
+    public init(_ message: String) {
+        self.message = message
+    }
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: AppSpace.sm) {
+            Image(systemName: ValueStatus.error.systemImage)
+                .font(.system(size: AppSize.statusIcon, weight: .semibold))
+                .foregroundStyle(palette.error)
+                .padding(.top, 2)
+            Text(message)
+                .font(AppTypography.smallSemibold)
+                .foregroundStyle(palette.error)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(AppSpace.lg)
+        .background(
+            RoundedRectangle(cornerRadius: AppRadius.banner, style: .continuous)
+                .fill(palette.errorTint)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppRadius.banner, style: .continuous)
+                .strokeBorder(palette.error.opacity(0.35), lineWidth: 1)
+        )
         .accessibilityElement(children: .combine)
     }
 }

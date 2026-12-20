@@ -58,16 +58,15 @@ public struct AppShellView: View {
     public var body: some View {
         Group {
             if isLoadingProfile {
-                ZStack {
-                    palette.background.ignoresSafeArea()
-                    VStack(spacing: AppSpace.xl) {
-                        BrandMark(size: 40)
-                        ProgressView().tint(palette.primary)
-                        Text("Loading your account…")
-                            .font(AppTypography.small)
-                            .foregroundStyle(palette.muted)
-                    }
+                VStack(spacing: AppSpace.xl) {
+                    BrandMark(size: 40)
+                    ProgressView().tint(palette.primary)
+                    Text("Loading your account…")
+                        .font(AppTypography.small)
+                        .foregroundStyle(palette.muted)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(palette.background.ignoresSafeArea())
             } else if isSessionExpired {
                 AppScreen(insetForNav: false) {
                     ErrorCardView(

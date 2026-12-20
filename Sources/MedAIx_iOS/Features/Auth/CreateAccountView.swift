@@ -122,8 +122,7 @@ public struct CreateAccountView: View {
                     }
 
                     if let errorMessage {
-                        StatusLabel(status: .error, text: errorMessage)
-                            .fixedSize(horizontal: false, vertical: true)
+                        InlineErrorBanner(errorMessage)
                     }
 
                     PrimaryButton("Create account", isLoading: isBusy) {

@@ -8,6 +8,7 @@ import UIKit
 
 public enum SocialAuthError: LocalizedError, Sendable {
     case cancelled
+    case appleSignInUnavailable
     case missingGoogleClientID
     case invalidGoogleClientID
     case missingToken
@@ -24,10 +25,12 @@ public enum SocialAuthError: LocalizedError, Sendable {
         switch self {
         case .cancelled:
             "Sign-in was cancelled."
+        case .appleSignInUnavailable:
+            "Sign in with Apple requires a paid Apple Developer provisioning profile and isn't available in free sideloaded builds. Please use Email & Password or Continue with Google instead."
         case .missingGoogleClientID:
-            "Google sign-in needs GOOGLE_IOS_CLIENT_ID. In Connection settings, enter the iOS OAuth client ID from Google Cloud Console (or the GOOGLE_IOS_CLIENT_ID build setting), then try again."
+            "Google Sign-In needs GOOGLE_IOS_CLIENT_ID. Tap the gear icon in the top-right corner of this screen to enter your iOS OAuth client ID from Google Cloud Console, or use Email & Password."
         case .invalidGoogleClientID:
-            "Google iOS Client ID format looks invalid (expected *.apps.googleusercontent.com)."
+            "Google iOS Client ID format looks invalid (expected *.apps.googleusercontent.com). Update it via the gear icon in the top-right corner."
         case .missingToken:
             "Could not read an identity token from the sign-in provider."
         case .stateMismatch:
@@ -152,10 +155,28 @@ public final class AppleSignInService: NSObject, ASAuthorizationControllerDelega
         guard let continuation = self.continuation else { return }
         self.continuation = nil
 
-        if let authError = error as? ASAuthorizationError, authError.code == .canceled {
-            continuation.resume(throwing: SocialAuthError.cancelled)
+        if let authError = error as? ASAuthorizationError {
+            switch authError.code {
+            case .canceled:
+                continuation.resume(throwing: SocialAuthError.cancelled)
+            case .unknown:
+                // Code 1000 is thrown on iOS when signed with a free Apple ID without
+                // the paid Sign in with Apple entitlement.
+                continuation.resume(throwing: SocialAuthError.appleSignInUnavailable)
+            default:
+                if authError.errorCode == 1000 {
+                    continuation.resume(throwing: SocialAuthError.appleSignInUnavailable)
+                } else {
+                    continuation.resume(throwing: error)
+                }
+            }
         } else {
-            continuation.resume(throwing: error)
+            let nsError = error as NSError
+            if nsError.domain == ASAuthorizationError.errorDomain && nsError.code == 1000 {
+                continuation.resume(throwing: SocialAuthError.appleSignInUnavailable)
+            } else {
+                continuation.resume(throwing: error)
+            }
         }
     }
 }

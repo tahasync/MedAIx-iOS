@@ -3,13 +3,13 @@ import Foundation
 public final class APIWellnessRepository: WellnessRepository {
     private let client: APIClient
     private let store: WellnessOfflineStore
-    private let userIdProvider: @Sendable () -> String
+    private let userIdProvider: @Sendable () async -> String
     private let onPendingCountChanged: @Sendable (Int) -> Void
 
     public init(
         client: APIClient,
         store: WellnessOfflineStore,
-        userIdProvider: @escaping @Sendable () -> String,
+        userIdProvider: @escaping @Sendable () async -> String,
         onPendingCountChanged: @escaping @Sendable (Int) -> Void = { _ in }
     ) {
         self.client = client
@@ -20,7 +20,7 @@ public final class APIWellnessRepository: WellnessRepository {
 
     public func today() async throws -> WellnessDay {
         await flushPending()
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         let dayStr = AppDateFormatting.isoDay()
         let offset = AppDateFormatting.currentTimezoneOffsetMinutes()
 
@@ -52,7 +52,7 @@ public final class APIWellnessRepository: WellnessRepository {
 
     public func week() async throws -> [WellnessDay] {
         await flushPending()
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         let todayStr = AppDateFormatting.isoDay()
         let offset = AppDateFormatting.currentTimezoneOffsetMinutes()
 
@@ -107,7 +107,7 @@ public final class APIWellnessRepository: WellnessRepository {
     }
 
     public func undoEntry(clientId: String) async throws -> WellnessDay {
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         let dayStr = AppDateFormatting.isoDay()
 
         if await store.removePending(clientId: clientId, userId: userId) {
@@ -130,7 +130,7 @@ public final class APIWellnessRepository: WellnessRepository {
     }
 
     public func flushPending() async {
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         let pending = await store.loadPending(userId: userId)
         guard !pending.isEmpty else {
             onPendingCountChanged(0)
@@ -151,7 +151,7 @@ public final class APIWellnessRepository: WellnessRepository {
     }
 
     public func clearLocal() async {
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         await store.clearAll(userId: userId)
         onPendingCountChanged(0)
     }
@@ -163,7 +163,7 @@ public final class APIWellnessRepository: WellnessRepository {
         note: String?,
         clientId: String
     ) async throws -> WellnessDay {
-        let userId = userIdProvider()
+        let userId = await userIdProvider()
         let dayStr = AppDateFormatting.isoDay()
         let offset = AppDateFormatting.currentTimezoneOffsetMinutes()
         let iso = ISO8601DateFormatter()

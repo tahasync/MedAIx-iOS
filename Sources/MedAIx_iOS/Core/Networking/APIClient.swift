@@ -1,7 +1,7 @@
 import Foundation
 
 public final class APIClient: Sendable {
-    private let baseURLProvider: @Sendable () -> String
+    private let baseURLProvider: @Sendable () async -> String
     private let tokenProvider: @Sendable () async throws -> String?
     private let onRetryStateChanged: @Sendable (Bool) -> Void
     private let session: URLSession
@@ -9,7 +9,7 @@ public final class APIClient: Sendable {
     private let encoder: JSONEncoder
 
     public init(
-        baseURLProvider: @escaping @Sendable () -> String,
+        baseURLProvider: @escaping @Sendable () async -> String,
         tokenProvider: @escaping @Sendable () async throws -> String?,
         onRetryStateChanged: @escaping @Sendable (Bool) -> Void = { _ in }
     ) {
@@ -114,7 +114,7 @@ public final class APIClient: Sendable {
         query: [URLQueryItem] = [],
         authenticated: Bool
     ) async throws -> URLRequest {
-        let rawBase = baseURLProvider().trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        let rawBase = (await baseURLProvider()).trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard var components = URLComponents(string: rawBase + path) else {
             throw APIError.invalidURL
         }

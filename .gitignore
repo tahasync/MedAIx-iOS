@@ -8,6 +8,7 @@ DerivedData/
 .netrc
 
 /xtool
+*.ipa
 
 # Local Firebase & secrets (never commit)
 google-services.json

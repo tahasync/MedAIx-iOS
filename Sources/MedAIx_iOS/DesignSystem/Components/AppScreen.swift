@@ -18,22 +18,20 @@ public struct AppScreen<Content: View>: View {
     }
 
     public var body: some View {
-        ZStack {
-            palette.background.ignoresSafeArea()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    content
-                }
-                .padding(.horizontal, AppSpace.screen)
-                .padding(.top, AppSpace.md)
-                .padding(.bottom, insetForNav ? AppSize.navClearance : AppSpace.xxxl)
-                .frame(maxWidth: AppSpace.contentMaxWidth, alignment: .leading)
-                .frame(maxWidth: .infinity)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                content
             }
-            .scrollDismissesKeyboard(.interactively)
-            .modifier(OptionalRefreshModifier(onRefresh: onRefresh))
+            .padding(.horizontal, AppSpace.screen)
+            .padding(.top, AppSpace.md)
+            .padding(.bottom, insetForNav ? AppSize.navClearance : AppSpace.xxxl)
+            .frame(maxWidth: AppSpace.contentMaxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(OptionalRefreshModifier(onRefresh: onRefresh))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.background.ignoresSafeArea())
     }
 }
 

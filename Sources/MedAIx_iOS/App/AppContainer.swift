@@ -66,8 +66,8 @@ public final class AppContainer {
     public init() {
         let settings = SettingsStore()
         let keychain = KeychainStore()
-        let firebase = FirebaseAuthClient(apiKeyProvider: { [settings] in
-            MainActor.assumeIsolated { settings.effectiveFirebaseAPIKey }
+        let firebase = FirebaseAuthClient(apiKeyProvider: {
+            await MainActor.run { settings.effectiveFirebaseAPIKey }
         })
         let auth = AuthController(keychain: keychain, firebaseClient: firebase, settings: settings)
         let network = NetworkMonitor()
@@ -86,7 +86,7 @@ public final class AppContainer {
         let pendingBox = PendingCountBox()
         let client = APIClient(
             baseURLProvider: {
-                MainActor.assumeIsolated { settings.effectiveAPIBaseURL }
+                await MainActor.run { settings.effectiveAPIBaseURL }
             },
             tokenProvider: {
                 try await auth.validIDToken()
@@ -105,7 +105,7 @@ public final class AppContainer {
             client: client,
             store: offlineStore,
             userIdProvider: {
-                MainActor.assumeIsolated { auth.currentUserId }
+                await MainActor.run { auth.currentUserId }
             },
             onPendingCountChanged: { count in
                 Task { @MainActor in
