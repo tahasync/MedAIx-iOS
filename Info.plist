@@ -28,6 +28,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.tahasync.medaix</string>
+				<string>com.googleusercontent.apps.767420077629-hsothbfftsqkroenl1rvrl7jean2l0a8</string>
 			</array>
 		</dict>
 	</array>

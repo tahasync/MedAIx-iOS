@@ -86,7 +86,7 @@ xtool dev
 ### Testing Modes
 
 1. **Demo Mode (No Keys Required)**: Tap **Open Demo Mode** on the Sign In screen to explore sample reports, Swift Charts trends, and offline wellness tracking immediately.
-2. **Live Backend (`https://medaix.onrender.com`)**: Tap the gear icon on Sign In (or **More → Backend & Firebase config**) and paste your Firebase Web API key (and optional Google iOS Client ID) locally on-device. You can also override the API Base URL (e.g. `http://localhost:8000`) for local API development.
+2. **Live Backend (`https://medaix.onrender.com`)**: For local Firebase setup, copy the existing app's `GoogleService-Info.plist` to `Sources/MedAIx_iOS/Resources/GoogleService-Info.plist`. The app reads its Firebase API key and Google iOS client ID from that ignored local file. You can still override either value in the Sign In gear or **More → Backend & Firebase config**, and override the API Base URL (e.g. `http://localhost:8000`) for local API development.
 
 > Never commit real Firebase API keys, `GoogleService-Info.plist`, `.env`, or `Secrets.swift` to the repository. Tracked files only contain empty placeholders.
 
