@@ -57,8 +57,13 @@ public enum BrandPalette {
     public static let navy = Color(hex: 0x182346)
     public static let steel = Color(hex: 0x3D5387)
     public static let slate = Color(hex: 0x7C83AD)
-    public static let mauve = Color(hex: 0xBFA9BA)
-    public static let paper = Color(hex: 0xF7F4F2)
+    public static let lavender = Color(hex: 0xE6B8DC)
+    public static let white = Color(hex: 0xFFFFFF)
+    public static let surfaceLight = Color(hex: 0xF7F5FA)
+
+    // Existing names retained for UI components that use the decorative palette.
+    public static let mauve = lavender
+    public static let paper = surfaceLight
 }
 
 // MARK: - Semantic Value Status
