@@ -164,6 +164,39 @@ public actor FakeReportsRepository: ReportsRepository {
         throw APIError.notFound("Report not found.")
     }
 
+    public func renameReport(id: Int, title: String) async throws -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let idx = reports.firstIndex(where: { $0.id == id }) else {
+            throw APIError.notFound("Report not found.")
+        }
+        let r = reports[idx]
+        reports[idx] = LabReport(
+            id: r.id,
+            title: trimmed,
+            dateLabel: r.dateLabel,
+            date: r.date,
+            dateSource: r.dateSource,
+            status: r.status,
+            statusText: r.statusText,
+            attentionCount: r.attentionCount,
+            valuesRead: r.valuesRead,
+            summary: r.summary,
+            values: r.values,
+            originalText: r.originalText,
+            simplifiedText: r.simplifiedText,
+            confidence: r.confidence,
+            termsSimplified: r.termsSimplified,
+            matchedTerms: r.matchedTerms,
+            reasoningFactors: r.reasoningFactors,
+            dataProvenance: r.dataProvenance,
+            hasSimplified: r.hasSimplified,
+            parseNote: r.parseNote,
+            statusCode: r.statusCode,
+            duplicate: r.duplicate
+        )
+        return trimmed
+    }
+
     public func uploadAndExplain(
         fileData: Data,
         filename: String,
@@ -362,6 +395,21 @@ public actor FakeWellnessRepository: WellnessRepository {
         entries[clientId] = ("sleep", minutes, nil, nil)
         todayState = copyToday(sleepMinutes: minutes)
         return todayState
+    }
+
+    public func replaceImportedSteps(day: String, steps: Int) async throws -> WellnessDay {
+        todayState = copyToday(steps: steps)
+        return todayState
+    }
+
+    public func replaceImportedSleep(day: String, minutes: Int, source: String?) async throws -> WellnessDay {
+        todayState = copyToday(sleepMinutes: minutes)
+        return todayState
+    }
+
+    public func deleteImportedHealth() async throws -> Int {
+        todayState = copyToday(steps: 0, sleepMinutes: nil)
+        return 1
     }
 
     public func undoEntry(clientId: String) async throws -> WellnessDay {

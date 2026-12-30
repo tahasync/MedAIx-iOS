@@ -348,6 +348,11 @@ public struct WellnessView: View {
             async let weekTask = container.wellnessRepository.week()
             let fetchedToday = try await todayTask
             today = fetchedToday
+            container.widgetSnapshotStore.saveSnapshot(
+                day: fetchedToday,
+                userId: container.auth.currentUserId,
+                sourceLabel: container.healthKit.isConnected ? "Apple Health" : ""
+            )
             if let existing = fetchedToday.checkIn {
                 checkInScore = existing.score
                 checkInNote = existing.note ?? ""
@@ -447,6 +452,11 @@ public struct WellnessView: View {
             weekDays[idx] = updated
         }
         let uid = container.auth.currentUserId
+        container.widgetSnapshotStore.saveSnapshot(
+            day: updated,
+            userId: uid,
+            sourceLabel: container.healthKit.isConnected ? "Apple Health" : ""
+        )
         container.celebrationStore.celebrateIfNeeded(goal: "water", met: updated.waterProgress >= 1.0, userId: uid)
         container.celebrationStore.celebrateIfNeeded(goal: "steps", met: updated.stepProgress >= 1.0, userId: uid)
         container.celebrationStore.celebrateIfNeeded(goal: "movement", met: updated.movementProgress >= 1.0, userId: uid)

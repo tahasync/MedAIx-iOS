@@ -19,6 +19,9 @@ let package = Package(
     targets: [
         .target(
             name: "MedAIx_iOS",
+            exclude: [
+                "Resources/Brand/Assets.xcassets",
+            ],
             resources: [
                 .process("Resources"),
             ]

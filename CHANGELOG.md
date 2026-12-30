@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1.0 — 2026-12-30
+
+- Upgrade `MedAIx-iOS` to full API and feature parity with
+  [MedAIx v0.2.6](https://github.com/tahasync/MedAIx/releases/tag/v0.2.6).
+- Add **Medications & Vision label scanning** (`MedsListView`, `ScanLabelView`,
+  `LocalMedsRepository` with persisted schedules, interaction checks, and
+  on-device `Vision` OCR).
+- Add **Doctor Match & time-limited sharing** (`DoctorView`, `ShareView` with
+  QR code, countdown timer, native `ShareLink`, revocation, and read-only
+  `DoctorPortalView`).
+- Add **Records Gallery** (`GalleryView`) with search, filter chips, previews,
+  and links to reports and medications.
+- Add **Local Reminders** (`ReminderScheduler` using `UNUserNotificationCenter`
+  with fasting-aware hydration schedules and `RemindersView`).
+- Upgrade **Reports & Trends** with `ExplainabilityCardView`, `RangeGaugeBar`,
+  standardized `LabSeverity` mapping, explainability DTOs (`matched_terms`,
+  `reasoning_factors`, `data_provenance`), and report renaming
+  (`PATCH /reports/{id}`).
+- Add **Apple HealthKit foreground sync** (`HealthKitRepository`,
+  `HealthKitForegroundSync`) connected to `/wellness/imported-steps/{day}`,
+  `/wellness/imported-sleep/{day}`, and `/wellness/imported-health`, plus
+  `WellnessWidgetSnapshotStore`.
+- Complete **Profile parity** (`dateOfBirth`, `sexAtBirth`, conditional
+  pregnancy/prostate fields, `firstGoal`, Metric/Imperial live conversion, and
+  consent re-acceptance after data deletion).
+- Add **FeatureFlags** (Sprint 7 + preview flags), **In-App Update Checker**
+  (`UpdateCheckerService`, `UpdatePromptView`), `StatusBannerView`,
+  `SlowOperationHintView`, and experimental screening DTOs/repository.
+- Exclude `Resources/Brand/Assets.xcassets` from Linux SwiftPM resource
+  processing in `Package.swift` (keeping the asset catalog intact for
+  `xtool.yml` and Xcode) so `xtool dev build` passes cleanly on Linux.
+
+See [`release-notes/v1.1.0.md`](release-notes/v1.1.0.md) for the user-facing
+release notes.
+
 ## 1.0.0 — 2026-12-19
 
 - Initial native SwiftUI (iOS 17+, Swift 6) release of MedAIx built with `xtool`,

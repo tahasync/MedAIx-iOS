@@ -50,6 +50,7 @@ public struct AppShellView: View {
     @State private var profileError: String?
     @State private var isSessionExpired = false
     @State private var keyboardVisible = false
+    @State private var showUpdateSheet = false
 
     public init(container: AppContainer) {
         self.container = container
@@ -112,7 +113,26 @@ public struct AppShellView: View {
         }
         .task(id: container.auth.state) {
             container.fastingStore.switchUser(container.auth.currentUserId)
+            container.healthKit.switchUser(container.auth.currentUserId)
             await loadProfile()
+            if container.features.healthKitEnabled {
+                await container.healthKit.syncIfDue(wellnessRepository: container.wellnessRepository)
+            }
+            if !container.updateChecker.hasPromptedThisSession,
+               await container.updateChecker.checkForUpdate() != nil
+            {
+                showUpdateSheet = true
+            }
+        }
+        .sheet(isPresented: $showUpdateSheet) {
+            if let update = container.updateChecker.availableUpdate {
+                UpdatePromptView(
+                    installed: container.updateChecker.installedVersion,
+                    update: update,
+                    onRemindLater: { container.updateChecker.dismissPrompt() }
+                )
+                .environment(\.appPalette, palette)
+            }
         }
         #if canImport(UIKit)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -180,6 +200,7 @@ public struct AppShellView: View {
             }
         }
         .background(palette.background.ignoresSafeArea())
+        .healthKitForegroundSync(container: container)
     }
 
     @ViewBuilder
@@ -193,6 +214,20 @@ public struct AppShellView: View {
             TrendsOverviewView(container: container)
         case .trendDetail(let marker):
             TrendDetailView(marker: marker, container: container)
+        case .meds:
+            MedsListView(container: container)
+        case .scanLabel:
+            ScanLabelView(container: container)
+        case .gallery:
+            GalleryView(container: container)
+        case .doctorMatch:
+            DoctorView(container: container)
+        case .share:
+            ShareView(container: container)
+        case .doctorPortal(let code):
+            DoctorPortalView(code: code, container: container)
+        case .reminders:
+            RemindersView(container: container)
         case .profile:
             ProfileView(container: container) { updated in
                 self.profile = updated

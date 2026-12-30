@@ -5,13 +5,17 @@
 	<key>CFBundleDisplayName</key>
 	<string>MedAIx</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.1</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>NSCameraUsageDescription</key>
 	<string>MedAIx uses your camera so you can scan lab reports directly.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>MedAIx accesses your photos when you choose a lab report image to upload.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>MedAIx reads your steps, sleep, and active minutes from Apple Health to update your daily wellness progress.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>MedAIx keeps your imported health summary in sync with your daily wellness goals.</string>
 	<key>MedAIxAPIBaseURL</key>
 	<string>https://medaix.onrender.com</string>
 	<key>MedAIxFirebaseAPIKey</key>

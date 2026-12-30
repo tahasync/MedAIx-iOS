@@ -1,9 +1,63 @@
 import Foundation
 
-// MARK: - Error Detail
+// MARK: - Error Detail & Health
 
 public struct APIDetailDTO: Decodable, Sendable {
     public let detail: String?
+}
+
+public struct HealthResponseDTO: Decodable, Sendable {
+    public let status: String
+    public let database: String?
+}
+
+public struct ReportTitleUpdateDTO: Encodable, Sendable {
+    public let title: String
+}
+
+public struct ReportTitleResponseDTO: Decodable, Sendable {
+    public let id: Int
+    public let title: String
+    public let derivedTitle: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title
+        case derivedTitle = "derived_title"
+    }
+}
+
+// MARK: - Explainability Wire Models (v0.2.6)
+
+public struct MatchedTermDTO: Codable, Hashable, Sendable {
+    public let originalTerm: String
+    public let plainLanguage: String
+    public let category: String?
+
+    enum CodingKeys: String, CodingKey {
+        case category
+        case originalTerm = "original_term"
+        case plainLanguage = "plain_language"
+    }
+}
+
+public struct DataProvenanceDTO: Codable, Hashable, Sendable {
+    public let source: String?
+    public let reportTitle: String?
+    public let reportDate: String?
+    public let dateSource: String?
+    public let ocrConfidence: Double?
+    public let reportIds: [Int]?
+    public let clinicalBoundary: String?
+
+    enum CodingKeys: String, CodingKey {
+        case source
+        case reportTitle = "report_title"
+        case reportDate = "report_date"
+        case dateSource = "date_source"
+        case ocrConfidence = "ocr_confidence"
+        case reportIds = "report_ids"
+        case clinicalBoundary = "clinical_boundary"
+    }
 }
 
 // MARK: - Reports Wire Models
@@ -51,6 +105,9 @@ public struct SimplifyResultDTO: Decodable, Sendable {
     public let simplifiedText: String
     public let termsSimplified: Int?
     public let sentenceCount: Int?
+    public let matchedTerms: [MatchedTermDTO]?
+    public let reasoningFactors: [String]?
+    public let dataProvenance: DataProvenanceDTO?
     public let note: String?
     public let statusCode: String?
     public let statusText: String?
@@ -61,6 +118,9 @@ public struct SimplifyResultDTO: Decodable, Sendable {
         case simplifiedText = "simplified_text"
         case termsSimplified = "terms_simplified"
         case sentenceCount = "sentence_count"
+        case matchedTerms = "matched_terms"
+        case reasoningFactors = "reasoning_factors"
+        case dataProvenance = "data_provenance"
         case statusCode = "status_code"
         case statusText = "status_text"
     }
@@ -187,10 +247,14 @@ public struct MarkerTrendDTO: Decodable, Sendable {
     public let direction: String?
     public let points: [TrendPointDTO]
     public let alert: TrendAlertDTO?
+    public let reasoningFactors: [String]?
+    public let dataProvenance: DataProvenanceDTO?
 
     enum CodingKeys: String, CodingKey {
         case marker, unit, focus, range, direction, points, alert
         case unitCorrected = "unit_corrected"
+        case reasoningFactors = "reasoning_factors"
+        case dataProvenance = "data_provenance"
     }
 }
 
@@ -297,5 +361,57 @@ public struct ImportedStepsRequestDTO: Encodable, Sendable {
     enum CodingKeys: String, CodingKey {
         case steps
         case timezoneOffsetMinutes = "timezone_offset_minutes"
+    }
+}
+
+public struct ImportedSleepRequestDTO: Encodable, Sendable {
+    public let minutes: Int
+    public let source: String?
+    public let timezoneOffsetMinutes: Int
+
+    enum CodingKeys: String, CodingKey {
+        case minutes, source
+        case timezoneOffsetMinutes = "timezone_offset_minutes"
+    }
+}
+
+// MARK: - Experimental Screening Wire Models (v0.2.6)
+
+public struct DengueScreeningRequestDTO: Encodable, Sendable {
+    public let age: Double
+    public let gender: String
+    public let hemoglobinGDl: Double?
+    public let wbcCount: Double?
+    public let plateletCount: Double?
+    public let plateletDistributionWidth: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case age, gender
+        case hemoglobinGDl = "hemoglobin_g_dl"
+        case wbcCount = "wbc_count"
+        case plateletCount = "platelet_count"
+        case plateletDistributionWidth = "platelet_distribution_width"
+    }
+}
+
+public struct AnemiaScreeningRequestDTO: Encodable, Sendable {
+    public let hemoglobin: Double
+    public let mch: Double
+    public let mchc: Double
+    public let mcv: Double
+}
+
+public struct ExperimentalScreeningResponseDTO: Decodable, Equatable, Sendable {
+    public let status: String
+    public let modelVersion: String
+    public let positiveLabelScore: Double
+    public let outsideTrainingRange: [String]
+    public let notice: String
+
+    enum CodingKeys: String, CodingKey {
+        case status, notice
+        case modelVersion = "model_version"
+        case positiveLabelScore = "positive_label_score"
+        case outsideTrainingRange = "outside_training_range"
     }
 }

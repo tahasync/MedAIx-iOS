@@ -4,7 +4,7 @@ import Observation
 @MainActor
 @Observable
 public final class AppContainer {
-    public let features = FeatureFlags.sprint6
+    public let features = FeatureFlags.sprint7
     public let settings: SettingsStore
     public let networkMonitor: NetworkMonitor
     public let auth: AuthController
@@ -13,6 +13,9 @@ public final class AppContainer {
     public let fastingStore: FastingStore
     public let celebrationStore: GoalCelebrationStore
     public let wellnessOfflineStore: WellnessOfflineStore
+    public let widgetSnapshotStore: WellnessWidgetSnapshotStore
+    public let healthKit: HealthKitRepository
+    public let updateChecker: UpdateCheckerService
 
     public private(set) var isRetryingServer = false
     public var pendingWellnessSyncCount = 0
@@ -21,6 +24,10 @@ public final class AppContainer {
     public let apiClient: APIClient
     private let liveProfileRepo: APIProfileRepository
     private let liveInsightsRepo: APIInsightsRepository
+    public let screeningRepository: any ScreeningRepository
+    public let medsRepository: any MedsRepository
+    public let shareRepository: any ShareRepository
+    public let doctorRepository: any DoctorRepository
 
     // Demo repositories
     private let fakeProfileRepo = FakeProfileRepository()
@@ -79,6 +86,9 @@ public final class AppContainer {
         self.toast = ToastManager()
         self.fastingStore = FastingStore(userId: auth.currentUserId)
         self.celebrationStore = GoalCelebrationStore()
+        self.widgetSnapshotStore = WellnessWidgetSnapshotStore()
+        self.healthKit = HealthKitRepository(userId: auth.currentUserId)
+        self.updateChecker = UpdateCheckerService()
         let offlineStore = WellnessOfflineStore()
         self.wellnessOfflineStore = offlineStore
 
@@ -100,6 +110,14 @@ public final class AppContainer {
         self.apiClient = client
         self.liveProfileRepo = APIProfileRepository(client: client)
         self.liveInsightsRepo = APIInsightsRepository(client: client)
+        self.screeningRepository = APIScreeningRepository(client: client)
+        self.medsRepository = LocalMedsRepository(userIdProvider: {
+            await MainActor.run { auth.currentUserId }
+        })
+        self.shareRepository = LocalShareRepository(patientNameProvider: {
+            await MainActor.run { settings.demoModeEnabled ? "Alex Rivera" : "Patient" }
+        })
+        self.doctorRepository = LocalDoctorRepository()
         self.liveReportsRepoOverride = APIReportsRepository(client: client)
         self.liveWellnessRepoOverride = APIWellnessRepository(
             client: client,

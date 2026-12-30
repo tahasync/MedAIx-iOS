@@ -1,20 +1,5 @@
 import Foundation
 
-public struct FeatureFlags: Sendable {
-    public let sprint: Int
-    public let healthKitEnabled: Bool
-
-    public var trends: Bool { sprint >= 3 }
-    public var wellness: Bool { sprint >= 4 }
-    public var meds: Bool { sprint >= 9 }
-    public var scan: Bool { sprint >= 10 }
-    public var doctorMatch: Bool { sprint >= 11 }
-    public var share: Bool { sprint >= 12 }
-    public var reminders: Bool { sprint >= 13 }
-
-    public static let sprint6 = FeatureFlags(sprint: 6, healthKitEnabled: false)
-}
-
 public enum AppConfig {
     public static let defaultAPIBaseURL = "https://medaix.onrender.com"
     public static let firebaseProjectID = "tahasyncmedaix"

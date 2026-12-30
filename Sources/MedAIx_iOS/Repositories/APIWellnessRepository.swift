@@ -106,6 +106,39 @@ public final class APIWellnessRepository: WellnessRepository {
         try await enqueueAndSync(type: "sleep", value: minutes, label: nil, note: nil, clientId: clientId)
     }
 
+    public func replaceImportedSteps(day: String, steps: Int) async throws -> WellnessDay {
+        let userId = await userIdProvider()
+        let offset = AppDateFormatting.currentTimezoneOffsetMinutes()
+        let dto: WellnessDayDTO = try await client.put(
+            "/wellness/imported-steps/\(day)",
+            body: ImportedStepsRequestDTO(steps: max(0, min(100_000, steps)), timezoneOffsetMinutes: offset)
+        )
+        let fresh = WellnessDay(dto: dto)
+        await store.saveDay(fresh, userId: userId)
+        return await store.applyPending(userId: userId, onto: fresh, isOffline: false)
+    }
+
+    public func replaceImportedSleep(day: String, minutes: Int, source: String?) async throws -> WellnessDay {
+        let userId = await userIdProvider()
+        let offset = AppDateFormatting.currentTimezoneOffsetMinutes()
+        let dto: WellnessDayDTO = try await client.put(
+            "/wellness/imported-sleep/\(day)",
+            body: ImportedSleepRequestDTO(
+                minutes: max(0, min(1440, minutes)),
+                source: source.map { String($0.prefix(80)) },
+                timezoneOffsetMinutes: offset
+            )
+        )
+        let fresh = WellnessDay(dto: dto)
+        await store.saveDay(fresh, userId: userId)
+        return await store.applyPending(userId: userId, onto: fresh, isOffline: false)
+    }
+
+    public func deleteImportedHealth() async throws -> Int {
+        let dto: DeletedResponseDTO = try await client.delete("/wellness/imported-health")
+        return dto.count ?? 0
+    }
+
     public func undoEntry(clientId: String) async throws -> WellnessDay {
         let userId = await userIdProvider()
         let dayStr = AppDateFormatting.isoDay()

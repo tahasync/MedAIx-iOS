@@ -7,6 +7,13 @@ public enum AppRoute: Hashable, Sendable {
     case reportDetail(Int)
     case trendsOverview
     case trendDetail(String)
+    case meds
+    case scanLabel
+    case gallery
+    case doctorMatch
+    case share
+    case doctorPortal(String)
+    case reminders
     case profile
     case terms
     case privacy

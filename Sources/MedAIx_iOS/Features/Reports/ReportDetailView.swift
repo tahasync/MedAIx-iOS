@@ -16,6 +16,8 @@ public struct ReportDetailView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var mode: ViewMode = .plainWords
+    @State private var showRenameSheet = false
+    @State private var renameText = ""
 
     public init(reportId: Int, container: AppContainer) {
         self.reportId = reportId
@@ -28,7 +30,14 @@ public struct ReportDetailView: View {
                 title: report?.title ?? "Report",
                 subtitle: report?.dateLabel,
                 onBack: { dismiss() }
-            )
+            ) {
+                if let report {
+                    AppIconButton(systemImage: "pencil", accessibilityLabel: "Rename report") {
+                        renameText = report.title
+                        showRenameSheet = true
+                    }
+                }
+            }
 
             if isLoading && report == nil {
                 VStack(spacing: AppSpace.cardGap) {
@@ -51,6 +60,23 @@ public struct ReportDetailView: View {
         .navigationBarBackButtonHidden(true)
         .task {
             await load()
+        }
+        .sheet(isPresented: $showRenameSheet) {
+            NavigationStack {
+                AppScreen(insetForNav: false) {
+                    ScreenHeader(title: "Rename report", subtitle: "1 to 80 characters")
+                    AppCard(depth: .calm) {
+                        VStack(alignment: .leading, spacing: AppSpace.xl) {
+                            AppTextField(label: "Title", placeholder: "Complete Blood Count", text: $renameText)
+                            PrimaryButton("Save title") {
+                                Task { await performRename() }
+                            }
+                            .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                }
+            }
+            .environment(\.appPalette, palette)
         }
     }
 
@@ -87,6 +113,15 @@ public struct ReportDetailView: View {
                         .foregroundStyle(palette.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+
+            if !report.reasoningFactors.isEmpty || !report.matchedTerms.isEmpty || report.dataProvenance != nil {
+                ExplainabilityCardView(
+                    reasoningFactors: report.reasoningFactors,
+                    matchedTerms: report.matchedTerms,
+                    provenance: report.dataProvenance,
+                    confidence: report.confidence
+                )
             }
 
             HStack(spacing: AppSpace.chipGap) {
@@ -169,6 +204,10 @@ public struct ReportDetailView: View {
                     }
                 }
 
+                if let rangeLabel = item.rangeLabel {
+                    RangeGaugeBar(status: item.statusText, label: rangeLabel, value: item.value)
+                }
+
                 if item.unitCorrected {
                     Text("Unit normalized from OCR scan.")
                         .font(AppTypography.small)
@@ -180,6 +219,19 @@ public struct ReportDetailView: View {
                     .foregroundStyle(palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    private func performRename() async {
+        let trimmed = String(renameText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        guard !trimmed.isEmpty else { return }
+        do {
+            _ = try await container.reportsRepository.renameReport(id: reportId, title: trimmed)
+            showRenameSheet = false
+            container.toast.show("Report renamed.")
+            await load()
+        } catch {
+            container.toast.show(error.localizedDescription)
         }
     }
 

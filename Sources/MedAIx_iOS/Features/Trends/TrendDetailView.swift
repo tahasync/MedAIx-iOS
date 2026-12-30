@@ -108,6 +108,14 @@ public struct TrendDetailView: View {
                 }
             }
 
+            if !series.reasoningFactors.isEmpty || series.dataProvenance != nil {
+                ExplainabilityCardView(
+                    reasoningFactors: series.reasoningFactors,
+                    provenance: series.dataProvenance,
+                    triggeringValue: selectedPoint.map { "\($0.rawValue) \(series.unit)" }
+                )
+            }
+
             SectionTitle("Readings")
 
             AppCard(depth: .calm, padding: AppSpace.lg) {
@@ -205,15 +213,7 @@ public struct TrendDetailView: View {
     }
 
     private func severityLabel(_ raw: String) -> String {
-        switch raw {
-        case "normal": "Normal"
-        case "slightly_high": "Slightly high"
-        case "slightly_low": "Slightly low"
-        case "high": "High"
-        case "low": "Low"
-        case "critical": "Critical"
-        default: "Recorded"
-        }
+        LabSeverity.label(raw)
     }
 
     private func load() async {

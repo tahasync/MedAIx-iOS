@@ -65,7 +65,9 @@ public actor APIInsightsRepository: InsightsRepository {
                 rangeLabel: item.range?.label,
                 alertTitle: item.alert?.title,
                 alertBody: item.alert?.body,
-                alertLevel: alertLevel
+                alertLevel: alertLevel,
+                reasoningFactors: item.reasoningFactors ?? [],
+                dataProvenance: item.dataProvenance
             )
 
             let direction = TrendDirection(rawValue: item.direction ?? "stable") ?? .stable

@@ -12,6 +12,14 @@ public final class APIReportsRepository: ReportsRepository {
         return dtos.map(mapSummary)
     }
 
+    public func renameReport(id: Int, title: String) async throws -> String {
+        let dto: ReportTitleResponseDTO = try await client.patch(
+            "/reports/\(id)",
+            body: ReportTitleUpdateDTO(title: title.trimmingCharacters(in: .whitespacesAndNewlines))
+        )
+        return dto.title
+    }
+
     public func getReport(id: Int) async throws -> LabReport {
         async let summariesTask: [ReportSummaryDTO] = (try? await client.get("/reports")) ?? []
         let simplified: SimplifyResultDTO = try await client.post("/simplify-report", body: SimplifyRequestDTO(reportId: id))
@@ -42,6 +50,9 @@ public final class APIReportsRepository: ReportsRepository {
             simplifiedText: simplified.simplifiedText,
             confidence: summary?.confidence,
             termsSimplified: simplified.termsSimplified,
+            matchedTerms: simplified.matchedTerms ?? [],
+            reasoningFactors: simplified.reasoningFactors ?? [],
+            dataProvenance: simplified.dataProvenance,
             hasSimplified: true,
             parseNote: summary?.parseNote,
             statusCode: simplified.statusCode ?? summary?.statusCode,
@@ -90,6 +101,9 @@ public final class APIReportsRepository: ReportsRepository {
             simplifiedText: simplified.simplifiedText,
             confidence: ocr.confidence,
             termsSimplified: simplified.termsSimplified,
+            matchedTerms: simplified.matchedTerms ?? [],
+            reasoningFactors: simplified.reasoningFactors ?? [],
+            dataProvenance: simplified.dataProvenance,
             hasSimplified: true,
             parseNote: ocr.parseNote,
             statusCode: simplified.statusCode ?? ocr.statusCode,

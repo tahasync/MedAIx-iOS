@@ -49,6 +49,9 @@ public struct LabReport: Identifiable, Hashable, Sendable {
     public let simplifiedText: String
     public let confidence: Double?
     public let termsSimplified: Int?
+    public let matchedTerms: [MatchedTermDTO]
+    public let reasoningFactors: [String]
+    public let dataProvenance: DataProvenanceDTO?
     public let hasSimplified: Bool
     public let parseNote: String?
     public let statusCode: String?
@@ -77,6 +80,9 @@ public struct LabReport: Identifiable, Hashable, Sendable {
         simplifiedText: String = "",
         confidence: Double? = nil,
         termsSimplified: Int? = nil,
+        matchedTerms: [MatchedTermDTO] = [],
+        reasoningFactors: [String] = [],
+        dataProvenance: DataProvenanceDTO? = nil,
         hasSimplified: Bool = false,
         parseNote: String? = nil,
         statusCode: String? = nil,
@@ -97,6 +103,9 @@ public struct LabReport: Identifiable, Hashable, Sendable {
         self.simplifiedText = simplifiedText
         self.confidence = confidence
         self.termsSimplified = termsSimplified
+        self.matchedTerms = matchedTerms
+        self.reasoningFactors = reasoningFactors
+        self.dataProvenance = dataProvenance
         self.hasSimplified = hasSimplified
         self.parseNote = parseNote
         self.statusCode = statusCode
@@ -329,6 +338,8 @@ public struct TrendSeries: Hashable, Sendable {
     public let alertTitle: String?
     public let alertBody: String?
     public let alertLevel: ValueStatus?
+    public let reasoningFactors: [String]
+    public let dataProvenance: DataProvenanceDTO?
 
     public init(
         marker: String,
@@ -340,7 +351,9 @@ public struct TrendSeries: Hashable, Sendable {
         rangeLabel: String? = nil,
         alertTitle: String? = nil,
         alertBody: String? = nil,
-        alertLevel: ValueStatus? = nil
+        alertLevel: ValueStatus? = nil,
+        reasoningFactors: [String] = [],
+        dataProvenance: DataProvenanceDTO? = nil
     ) {
         self.marker = marker
         self.unit = unit
@@ -352,6 +365,8 @@ public struct TrendSeries: Hashable, Sendable {
         self.alertTitle = alertTitle
         self.alertBody = alertBody
         self.alertLevel = alertLevel
+        self.reasoningFactors = reasoningFactors
+        self.dataProvenance = dataProvenance
     }
 }
 

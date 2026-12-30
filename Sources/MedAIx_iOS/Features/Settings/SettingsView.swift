@@ -114,6 +114,102 @@ public struct SettingsView: View {
                 }
             }
 
+            SectionTitle("Tools & Care")
+            AppCard(depth: .calm, padding: AppSpace.lg) {
+                VStack(spacing: 0) {
+                    if container.features.meds {
+                        ListRow(
+                            systemImage: "pills.fill",
+                            title: "Medicines & interactions",
+                            subtitle: "Manage doses and scan labels",
+                            showDivider: true,
+                            action: { container.router.push(.meds, in: .settings) }
+                        )
+                    }
+                    ListRow(
+                        systemImage: "photo.stack",
+                        title: "Records gallery",
+                        subtitle: "Reports and scanned medicine labels",
+                        showDivider: true,
+                        action: { container.router.push(.gallery, in: .settings) }
+                    )
+                    if container.features.doctorMatch {
+                        ListRow(
+                            systemImage: "stethoscope",
+                            title: "Find a specialist",
+                            subtitle: "Match symptoms with a doctor type",
+                            showDivider: true,
+                            action: { container.router.push(.doctorMatch, in: .settings) }
+                        )
+                    }
+                    if container.features.share {
+                        ListRow(
+                            systemImage: "qrcode",
+                            title: "Share with doctor",
+                            subtitle: "Time-limited read-only portal",
+                            showDivider: true,
+                            action: { container.router.push(.share, in: .settings) }
+                        )
+                    }
+                    if container.features.reminders {
+                        ListRow(
+                            systemImage: "bell.badge",
+                            title: "Reminders",
+                            subtitle: "Hydration, movement, sleep & meds",
+                            showDivider: false,
+                            action: { container.router.push(.reminders, in: .settings) }
+                        )
+                    }
+                }
+            }
+
+            if container.features.healthKitEnabled {
+                SectionTitle("Apple Health")
+                AppCard(depth: .calm, padding: AppSpace.lg) {
+                    VStack(alignment: .leading, spacing: AppSpace.md) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(container.healthKit.isConnected ? "Connected" : "Not connected")
+                                    .font(AppTypography.h3)
+                                    .foregroundStyle(palette.text)
+                                Text(container.healthKit.statusMessage ?? "Sync daily steps and sleep from Apple Health.")
+                                    .font(AppTypography.small)
+                                    .foregroundStyle(palette.muted)
+                            }
+                            Spacer()
+                        }
+
+                        if container.healthKit.isConnected {
+                            HStack(spacing: AppSpace.chipGap) {
+                                GhostButton("Sync now", compact: true, isLoading: container.healthKit.isSyncing) {
+                                    Task {
+                                        await container.healthKit.syncIfDue(
+                                            wellnessRepository: container.wellnessRepository,
+                                            force: true
+                                        )
+                                    }
+                                }
+                                LinkButton("Disconnect", destructive: true) {
+                                    container.healthKit.disconnect()
+                                }
+                            }
+                        } else {
+                            PrimaryButton("Connect Apple Health", compact: true) {
+                                Task {
+                                    let ok = await container.healthKit.requestAuthorization()
+                                    if ok {
+                                        await container.healthKit.syncIfDue(
+                                            wellnessRepository: container.wellnessRepository,
+                                            force: true
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             SectionTitle("Connection")
             AppCard(depth: .calm, padding: AppSpace.lg) {
                 VStack(spacing: 0) {
